@@ -9,3 +9,8 @@ dependencies = [
     "llama-index-embeddings-google>=0.4.1",
     "llama-index-llms-google-genai>=0.7.3",
 ]
+
+[dependency-groups]
+dev = [
+    "nest-asyncio>=1.6.0",
+]

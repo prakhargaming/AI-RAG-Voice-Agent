@@ -197,12 +197,20 @@ dependencies = [
     { name = "llama-index-llms-google-genai" },
 ]
 
+[package.dev-dependencies]
+dev = [
+    { name = "nest-asyncio" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "llama-index", specifier = ">=0.14.8" },
     { name = "llama-index-embeddings-google", specifier = ">=0.4.1" },
     { name = "llama-index-llms-google-genai", specifier = ">=0.7.3" },
 ]
+
+[package.metadata.requires-dev]
+dev = [{ name = "nest-asyncio", specifier = ">=1.6.0" }]
 
 [[package]]
 name = "cachetools"
