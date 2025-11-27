@@ -1,0 +1,15 @@
+ORBITAL STATION MODEL 7 TECHNICAL MANUAL
+CLASSIFIED - MAINTENANCE EYES ONLY
+
+CHAPTER 1: PROPULSION
+...
+
+CHAPTER 4: CARBON SCRUBBERS & FILTRATION
+The Carbon Scrubber Unit (CSU) is responsible for recycling CO2 into breathable O2.
+
+Common Error Codes:
+- ERR-99 (Flow Obstruction): This indicates a calcified blockage in the bypass valve.
+  FIX PROTOCOL: To reset the filtration valve, rotate the bypass lever 45 degrees counter-clockwise while holding the red "flush" button. Do NOT release the button until the green light flashes twice.
+
+- ERR-102 (Filter Saturation): The HEPA filter is full.
+  FIX PROTOCOL: Remove the casing using a 12mm hex key. Slide the filter out slowly. If it is stuck, kick the casing exactly 3 inches from the bottom left corner. This is a known manufacturing defect.
