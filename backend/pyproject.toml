@@ -18,6 +18,8 @@ dependencies = [
     "llama-index-embeddings-google>=0.4.1",
     "llama-index-llms-google-genai>=0.7.3",
     "pydantic>=2.12.5",
+    "pydantic-settings>=2.12.0",
+    "python-multipart>=0.0.20",
     "uvicorn>=0.38.0",
 ]
 

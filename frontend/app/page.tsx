@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import {
     LiveKitRoom,
     useVoiceAssistant,
@@ -163,6 +163,161 @@ function AgentInterface() {
     );
 }
 
+function ManualUpload({ onUploadComplete }) {
+    const [file, setFile] = useState(null);
+    const [isUploading, setIsUploading] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState("");
+    const [error, setError] = useState("");
+
+    const handleFileChange = (e) => {
+        const selectedFile = e.target.files?.[0];
+        if (selectedFile) {
+            const validTypes = ["application/pdf", "text/plain"];
+            if (!validTypes.includes(selectedFile.type)) {
+                setError("Invalid file type. Please upload a PDF or TXT file.");
+                setFile(null);
+                return;
+            }
+            setFile(selectedFile);
+            setError("");
+        }
+    };
+
+    const handleUpload = async () => {
+        if (!file) {
+            setError("Please select a file first");
+            return;
+        }
+
+        setIsUploading(true);
+        setUploadProgress("Uploading manual...");
+        setError("");
+
+        try {
+            const formData = new FormData();
+            formData.append("file", file);
+
+            const response = await fetch(`${API_URL}/upload-manual`, {
+                method: "POST",
+                body: formData,
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.detail || "Upload failed");
+            }
+
+            const data = await response.json();
+            setUploadProgress("Building RAG index... This may take a moment.");
+
+            // Wait a moment for index to be fully built
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+
+            setUploadProgress("✓ Manual indexed successfully!");
+            setTimeout(() => {
+                onUploadComplete();
+            }, 1500);
+        } catch (err) {
+            setError(err.message || "Upload failed");
+            setIsUploading(false);
+            setUploadProgress("");
+        }
+    };
+
+    return (
+        <div className="flex items-center justify-center min-h-screen bg-gradient-to-b from-gray-900 via-blue-900 to-gray-900 p-8">
+            <div className="max-w-md w-full">
+                {/* Logo */}
+                <div className="text-center mb-8">
+                    <h1 className="text-6xl font-bold text-cyan-400 mb-2 font-mono tracking-wider">
+                        RIVET
+                    </h1>
+                    <p className="text-gray-400 text-sm tracking-wide mb-4">
+                        ORBITAL STATION 7 • MAINTENANCE DROID
+                    </p>
+                    <div className="h-1 w-32 bg-gradient-to-r from-transparent via-cyan-500 to-transparent mx-auto" />
+                </div>
+
+                {/* Upload Form */}
+                <div className="bg-gray-800/50 backdrop-blur-sm rounded-lg border border-cyan-500/30 p-8">
+                    <h2 className="text-cyan-400 font-mono text-lg mb-2 text-center">
+                        UPLOAD STATION MANUAL
+                    </h2>
+                    <p className="text-gray-400 text-sm text-center mb-6">
+                        Required before establishing connection
+                    </p>
+
+                    <div className="space-y-4">
+                        {/* File Input */}
+                        <div>
+                            <label className="block text-gray-400 text-sm font-mono mb-2">
+                                MANUAL FILE (PDF or TXT)
+                            </label>
+                            <div className="relative">
+                                <input
+                                    type="file"
+                                    accept=".pdf,.txt"
+                                    onChange={handleFileChange}
+                                    disabled={isUploading}
+                                    className="w-full bg-gray-900/50 border border-gray-600 rounded px-4 py-3 text-white font-mono focus:border-cyan-500 focus:outline-none transition file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-mono file:bg-cyan-600 file:text-white hover:file:bg-cyan-500 disabled:opacity-50"
+                                />
+                            </div>
+                            {file && (
+                                <p className="text-cyan-400 text-xs font-mono mt-2">
+                                    Selected: {file.name} (
+                                    {(file.size / 1024).toFixed(2)} KB)
+                                </p>
+                            )}
+                        </div>
+
+                        {/* Upload Progress */}
+                        {uploadProgress && (
+                            <div className="bg-cyan-900/30 border border-cyan-500 rounded p-3">
+                                <p className="text-cyan-400 text-sm font-mono text-center">
+                                    {uploadProgress}
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Error Display */}
+                        {error && (
+                            <div className="bg-red-900/30 border border-red-500 rounded p-3">
+                                <p className="text-red-400 text-sm font-mono">
+                                    ⚠️ {error}
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Upload Button */}
+                        <button
+                            onClick={handleUpload}
+                            disabled={!file || isUploading}
+                            className="w-full bg-cyan-600 hover:bg-cyan-500 disabled:bg-gray-600 text-white font-mono font-bold py-3 px-6 rounded transition transform hover:scale-105 active:scale-95 disabled:transform-none"
+                        >
+                            {isUploading
+                                ? "UPLOADING..."
+                                : "UPLOAD & INDEX MANUAL"}
+                        </button>
+                    </div>
+                </div>
+
+                {/* Info Box */}
+                <div className="mt-6 bg-gray-800/30 backdrop-blur-sm rounded-lg border border-gray-700/50 p-4">
+                    <h3 className="text-cyan-400 font-mono text-xs mb-2 flex items-center gap-2">
+                        <span>ℹ️</span>
+                        SYSTEM INFO
+                    </h3>
+                    <ul className="text-gray-400 text-xs space-y-1">
+                        <li>• Manual must be uploaded before voice sessions</li>
+                        <li>• Supports PDF and TXT formats</li>
+                        <li>• RAG indexing may take 10-30 seconds</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 function ConnectionForm({ onConnect }) {
     const [roomName, setRoomName] = useState("station-7");
     const [participantName, setParticipantName] = useState("Commander");
@@ -185,7 +340,19 @@ function ConnectionForm({ onConnect }) {
             });
 
             if (!response.ok) {
-                throw new Error(`Failed to get token: ${response.statusText}`);
+                const errorData = await response.json();
+
+                // Handle 428 Precondition Required (manual not uploaded)
+                if (response.status === 428) {
+                    throw new Error(
+                        "Manual must be uploaded first. Please return to upload screen.",
+                    );
+                }
+
+                throw new Error(
+                    errorData.detail ||
+                        `Failed to get token: ${response.statusText}`,
+                );
             }
 
             const data = await response.json();
@@ -278,6 +445,27 @@ function ConnectionForm({ onConnect }) {
 
 export default function App() {
     const [connectionInfo, setConnectionInfo] = useState(null);
+    const [isManualUploaded, setIsManualUploaded] = useState(false);
+    const [isCheckingStatus, setIsCheckingStatus] = useState(true);
+
+    // Check if manual is already uploaded on mount
+    useEffect(() => {
+        const checkStatus = async () => {
+            try {
+                const response = await fetch(`${API_URL}/status`);
+                if (response.ok) {
+                    const data = await response.json();
+                    setIsManualUploaded(data.manual_uploaded);
+                }
+            } catch (err) {
+                console.error("Failed to check status:", err);
+            } finally {
+                setIsCheckingStatus(false);
+            }
+        };
+
+        checkStatus();
+    }, []);
 
     const handleConnect = useCallback((token, serverUrl) => {
         setConnectionInfo({ token, serverUrl });
@@ -287,10 +475,37 @@ export default function App() {
         setConnectionInfo(null);
     }, []);
 
+    const handleUploadComplete = useCallback(() => {
+        setIsManualUploaded(true);
+    }, []);
+
+    // Show loading while checking status
+    if (isCheckingStatus) {
+        return (
+            <div className="flex items-center justify-center min-h-screen bg-gradient-to-b from-gray-900 via-blue-900 to-gray-900">
+                <div className="text-center">
+                    <div className="text-6xl font-bold text-cyan-400 mb-4 font-mono animate-pulse">
+                        RIVET
+                    </div>
+                    <p className="text-gray-400 font-mono text-sm">
+                        INITIALIZING SYSTEMS...
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
+    // Show upload screen if manual not uploaded
+    if (!isManualUploaded) {
+        return <ManualUpload onUploadComplete={handleUploadComplete} />;
+    }
+
+    // Show connection form if not connected
     if (!connectionInfo) {
         return <ConnectionForm onConnect={handleConnect} />;
     }
 
+    // Show voice interface when connected
     return (
         <LiveKitRoom
             token={connectionInfo.token}

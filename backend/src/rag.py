@@ -1,93 +1,155 @@
-import os
-from llama_index.core import (
-    VectorStoreIndex,
-    SimpleDirectoryReader,
-    StorageContext,
-    load_index_from_storage,
-    Settings
-)
-from llama_index.llms.google_genai import GoogleGenAI
+import logging
+from pathlib import Path
+
+from llama_index.core import Document, Settings, SimpleDirectoryReader, VectorStoreIndex
 from llama_index.embeddings.google import GeminiEmbedding
-from dotenv import load_dotenv
+from llama_index.llms.google_genai import GoogleGenAI
 
-print(load_dotenv())
+from settings import AgentSettings
 
+logger = logging.getLogger("rag")
+
+# Global index variable
+_index = None
+INDEX_STORAGE_PATH = "./storage"
+
+settings = AgentSettings()
 Settings.llm = GoogleGenAI(
-    api_key=os.getenv("GOOGLE_API_KEY"),
+    api_key=settings.GOOGLE_API_KEY.get_secret_value(),
     model="models/gemini-2.5-flash",
-    temperature=0.3
+    temperature=0.3,
 )
 
-Settings.embed_model = GeminiEmbedding(
-    model_name="models/text-embedding-004"
-)
+Settings.embed_model = GeminiEmbedding(model_name="models/text-embedding-004")
 
-PERSIST_DIR = "./storage"
-MANUAL_PATH = "./data/manual.txt"
 
-def get_index():
-    """
-    Checks if we already have a saved index.
-    If yes, load it. If no, read the manual and build a new index.
-    """
-    if os.path.exists(PERSIST_DIR):
-        print("--- Loading Index from Disk ---")
-        storage_context = StorageContext.from_defaults(persist_dir=PERSIST_DIR)
-        index = load_index_from_storage(storage_context)
-        print(f"Loaded index with {len(index.docstore.docs)} documents")
-        return index
+def is_index_ready() -> bool:
+    """Check if a RAG index is ready to use"""
+    global _index
+
+    # Check if index is in memory
+    if _index is not None:
+        return True
+
+    # Check if index exists on disk
+    storage_path = Path(INDEX_STORAGE_PATH)
+    return storage_path.exists() and (storage_path / "docstore.json").exists()
+
+
+def _get_or_create_index():
+    """Get existing index or return None if not ready"""
+    global _index
+
+    if _index is not None:
+        return _index
+
+    # Try to load from storage
+    storage_path = Path(INDEX_STORAGE_PATH)
+    if storage_path.exists():
+        try:
+            from llama_index.core import StorageContext, load_index_from_storage
+
+            storage_context = StorageContext.from_defaults(
+                persist_dir=INDEX_STORAGE_PATH
+            )
+            _index = load_index_from_storage(storage_context)
+            logger.info("Loaded index from storage")
+            return _index
+        except Exception as e:
+            logger.warning(f"Could not load from storage: {e}")
+
+    # No index available - user must upload
+    logger.warning("No RAG index found. Manual must be uploaded first.")
+    return None
+
+
+def _create_index_from_path(file_path: str) -> VectorStoreIndex:
+    """Create a new index from a file path"""
+    file_path = Path(file_path)
+
+    # Read the file
+    if file_path.suffix.lower() == ".pdf":
+        documents = SimpleDirectoryReader(input_files=[str(file_path)]).load_data()
     else:
-        print("--- Creating New Index from Manual ---")
-        
-        if not os.path.exists(MANUAL_PATH):
-            raise FileNotFoundError(f"PDF not found at {MANUAL_PATH}")
-        
-        documents = SimpleDirectoryReader(input_files=[MANUAL_PATH]).load_data()
-        print(f"Loaded {len(documents)} documents")
-        
-        if documents:
-            print(f"First document preview: {documents[0].text[:500]}")
-        
-        index = VectorStoreIndex.from_documents(documents, show_progress=True)
-        index.storage_context.persist(persist_dir=PERSIST_DIR)
-        print(f"Index created and saved with {len(index.docstore.docs)} documents")
-        return index
+        # For text files
+        with open(file_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        documents = [Document(text=content)]
 
-try:
-    _index = get_index()
-    
-    # Create query engine with better retrieval settings
-    _query_engine = _index.as_query_engine(
-        similarity_top_k=5,
-        response_mode="compact"
+    # Create index with Gemini
+    embed_model = GeminiEmbedding(
+        model_name="models/text-embedding-004",
+        api_key=settings.GOOGLE_API_KEY.get_secret_value(),
     )
-    
-    print("\n✓ RAG system initialized successfully")
-    
-except Exception as e:
-    print(f"Error initializing RAG: {e}")
-    print("Did you export your GOOGLE_API_KEY?")
-    import traceback
-    traceback.print_exc()
-    _query_engine = None
 
-async def query_station_manual(question: str, verbose: bool = True) -> str:
+    index = VectorStoreIndex.from_documents(
+        documents, embed_model=embed_model, show_progress=True
+    )
+
+    logger.info(f"Created index from {file_path}")
+    return index
+
+
+def _persist_index():
+    """Save the current index to disk"""
+    global _index
+    if _index is not None:
+        Path(INDEX_STORAGE_PATH).mkdir(exist_ok=True)
+        _index.storage_context.persist(persist_dir=INDEX_STORAGE_PATH)
+        logger.info(f"Index persisted to {INDEX_STORAGE_PATH}")
+
+
+async def create_index_from_file(file_path: str):
     """
-    Queries the manual using Gemini RAG (async version).
+    Create a new RAG index from an uploaded file.
+    This replaces the existing index.
+
+    Args:
+        file_path: Path to the uploaded PDF or text file
     """
-    if not _query_engine:
-        return "System Offline: Database connection failed."
-    
-    if verbose:
-        print(f"\nSearching manual for: {question}")
-    
-    # Use aquery instead of query for async operation
-    response = await _query_engine.aquery(question)
-    
-    if verbose:
-        print(f"\nRetrieved {len(response.source_nodes)} source chunks:")
-        for i, node in enumerate(response.source_nodes, 1):
-            print(f"\n--- Chunk {i} (score: {node.score:.3f}) ---")
-            print(node.text[:300] + "...")
-    
-    return str(response)
+    global _index
+
+    logger.info(f"Creating new index from uploaded file: {file_path}")
+    _index = _create_index_from_path(file_path)
+    _persist_index()
+
+    return {"status": "success", "message": "Index created successfully"}
+
+
+async def query_station_manual(query: str, verbose: bool = False) -> str:
+    """
+    Query the station manual using RAG.
+    """
+    try:
+        index = _get_or_create_index()
+
+        if index is None:
+            return "ERROR: Manual not uploaded yet. System administrator must upload a manual first."
+
+        # Configure LLM
+        settings = AgentSettings()
+        llm = GoogleGenAI(
+            model="models/gemini-2.5-flash",
+            api_key=settings.GOOGLE_API_KEY.get_secret_value(),
+            temperature=0.3,
+        )
+
+        # Create query engine
+        query_engine = index.as_query_engine(llm=llm, similarity_top_k=3)
+
+        if verbose:
+            logger.info(f"Querying manual: {query}")
+
+        # --- FIX: Use aquery and await it ---
+        response = await query_engine.aquery(query)
+        # ------------------------------------
+
+        if verbose:
+            logger.info(f"Manual response: {response}")
+
+        return str(response)
+
+    except Exception as e:
+        error_msg = f"Error querying manual: {str(e)}"
+        logger.error(error_msg)
+        return f"Unable to access manual. Error: {str(e)}"
