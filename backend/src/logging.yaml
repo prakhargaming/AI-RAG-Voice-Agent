@@ -1,0 +1,33 @@
+version: 1
+disable_existing_loggers: false
+
+formatters:
+    default:
+        format: "%(asctime)s - %(levelname)s - %(message)s"
+        datefmt: "%H:%M:%S"
+
+handlers:
+    default:
+        class: logging.StreamHandler
+        formatter: default
+
+loggers:
+    "": # root logger
+        handlers: [default]
+        level: INFO
+        propagate: false
+
+    uvicorn:
+        handlers: [default]
+        level: INFO
+        propagate: false
+
+    uvicorn.error:
+        handlers: [default]
+        level: INFO
+        propagate: false
+
+    uvicorn.access:
+        handlers: [default]
+        level: INFO
+        propagate: false

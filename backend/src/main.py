@@ -1,7 +1,10 @@
 import logging
+import logging.config
 import secrets
 from pathlib import Path
 
+import uvicorn
+import yaml
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,18 +20,20 @@ from livekit.agents import (
     function_tool,
 )
 from livekit.plugins import cartesia, deepgram, google, silero
-from pydantic import BaseModel
 
 from rag import create_index_from_file, is_index_ready, query_station_manual
+from schemas import TokenRequest, TokenResponse
 from settings import AgentSettings
 
-load_dotenv()
+_ = load_dotenv()
 
 # Configure logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("rivet-backend")
+with open("logging.yaml") as f:
+    config = yaml.safe_load(f)
+logging.config.dictConfig(config)
+logger = logging.getLogger(__name__)
 
-# Global state to track if manual has been uploaded
+# Global Manual Ready
 MANUAL_READY = False
 
 # ============================================================================
@@ -47,7 +52,7 @@ app.add_middleware(
 )
 
 # Get LiveKit credentials
-settings = AgentSettings()
+settings = AgentSettings()  # pyright: ignore[reportCallIssue]
 LIVEKIT_API_KEY = settings.LIVEKIT_API_KEY.get_secret_value()
 LIVEKIT_API_SECRET = settings.LIVEKIT_API_SECRET.get_secret_value()
 LIVEKIT_URL = settings.LIVEKIT_URL.get_secret_value()
@@ -60,18 +65,6 @@ UPLOAD_DIR = Path("./uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 
 
-class TokenRequest(BaseModel):
-    roomName: str
-    participantName: str
-
-
-class TokenResponse(BaseModel):
-    token: str
-    url: str
-    identity: str
-    roomName: str
-
-
 @app.post("/token", response_model=TokenResponse)
 async def generate_token(request: TokenRequest):
     """Generate a LiveKit access token for a participant."""
@@ -79,6 +72,7 @@ async def generate_token(request: TokenRequest):
     # Check if manual has been uploaded first
     if not is_index_ready():
         raise HTTPException(
+            status_code=400,
             detail="Manual must be uploaded before joining a session. Please upload a PDF using /upload-manual",
         )
 
@@ -124,6 +118,13 @@ async def upload_manual(file: UploadFile = File(...)):
     try:
         # Validate file type
         allowed_extensions = {".pdf", ".txt"}
+
+        if not file.filename:
+            raise HTTPException(
+                status_code=400,
+                detail="File must have a name",
+            )
+
         file_ext = Path(file.filename).suffix.lower()
 
         if file_ext not in allowed_extensions:

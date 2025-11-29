@@ -3,10 +3,10 @@
 # Exit on error
 set -e
 
-echo "🚀 Starting RIVET Backend Services..."
+echo "Starting Agent Backend Services..."
 
 # Start the FastAPI server in the background
-echo "📡 Starting FastAPI server..."
+echo "Starting FastAPI server..."
 uv run python main.py &
 FASTAPI_PID=$!
 
