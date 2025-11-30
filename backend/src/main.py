@@ -1,5 +1,6 @@
 import logging
 import logging.config
+import os
 import secrets
 from pathlib import Path
 
@@ -28,10 +29,13 @@ from settings import AgentSettings
 _ = load_dotenv()
 
 # Configure logging
-with open("logging.yaml") as f:
+BASE_DIR = os.path.dirname(__file__)
+yaml_path = os.path.abspath(os.path.join(BASE_DIR, "logging.yaml"))
+with open(yaml_path) as f:
     config = yaml.safe_load(f)
 logging.config.dictConfig(config)
-logger = logging.getLogger(__name__)
+logger_agent = logging.getLogger("Agent")
+logger_server = logging.getLogger("Server")
 
 # Global Manual Ready
 MANUAL_READY = False
@@ -139,14 +143,14 @@ async def upload_manual(file: UploadFile = File(...)):
             content = await file.read()
             f.write(content)
 
-        logger.info(f"Saved uploaded file to {file_path}")
+        logger_server.info(f"Saved uploaded file to {file_path}")
 
         # Create/update the RAG index
-        logger.info("Building RAG index... This may take a moment.")
+        logger_server.info("Building RAG index... This may take a moment.")
         await create_index_from_file(str(file_path))
         MANUAL_READY = True
 
-        logger.info("✅ RAG index ready! Users can now join sessions.")
+        logger_server.info("✅ RAG index ready! Users can now join sessions.")
 
         return {
             "status": "success",
@@ -156,7 +160,7 @@ async def upload_manual(file: UploadFile = File(...)):
         }
 
     except Exception as e:
-        logger.error(f"Error uploading manual: {e}")
+        logger_server.error(f"Error uploading manual: {e}")
         MANUAL_READY = False
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -202,7 +206,7 @@ class StationAssistant(Agent):
         Args:
             query: The technical issue or repair protocol to look up
         """
-        logger.info(f"Tool Call: Looking up manual for '{query}'")
+        logger_agent.info(f"Tool Call: Looking up manual for '{query}'")
         return await query_station_manual(query, verbose=True)
 
     @function_tool()
@@ -212,7 +216,7 @@ class StationAssistant(Agent):
         Args:
             system_name: Name of the system to scan
         """
-        logger.info(f"Tool Call: Scanning {system_name}")
+        logger_agent.info(f"Tool Call: Scanning {system_name}")
         import random
 
         integrity = random.randint(30, 90)
@@ -258,12 +262,12 @@ if __name__ == "__main__":
     is_agent_mode = len(sys.argv) > 1 and sys.argv[1] in agent_commands
 
     if is_agent_mode:
-        logger.info("Starting in LiveKit Agent mode")
+        logger_agent.info("Starting in LiveKit Agent mode")
         cli.run_app(
             WorkerOptions(entrypoint_fnc=entrypoint, prewarm_fnc=prewarm),
         )
     else:
-        logger.info("Starting in FastAPI server mode")
+        logger_server.info("Starting in FastAPI server mode")
         import uvicorn
 
         port = 8000

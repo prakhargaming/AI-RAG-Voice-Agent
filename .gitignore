@@ -104,3 +104,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local
+backend/src/uploads
+backend/src/storage

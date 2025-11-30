@@ -1,4 +1,5 @@
 import logging
+import os
 from pathlib import Path
 
 from llama_index.core import Document, Settings, SimpleDirectoryReader, VectorStoreIndex
@@ -7,11 +8,12 @@ from llama_index.llms.google_genai import GoogleGenAI
 
 from settings import AgentSettings
 
-logger = logging.getLogger("rag")
+logger = logging.getLogger(__name__)
 
 # Global index variable
 _index = None
-INDEX_STORAGE_PATH = "./storage"
+BASE_DIR = os.path.dirname(__file__)
+INDEX_STORAGE_PATH = os.path.abspath(os.path.join(BASE_DIR, "storage"))
 
 settings = AgentSettings()
 Settings.llm = GoogleGenAI(

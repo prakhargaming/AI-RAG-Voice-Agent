@@ -3,7 +3,7 @@ disable_existing_loggers: false
 
 formatters:
     default:
-        format: "%(asctime)s - %(levelname)s - %(message)s"
+        format: "%(asctime)s - %(levelname)s - %(name)s - %(message)s"
         datefmt: "%H:%M:%S"
 
 handlers:
@@ -12,7 +12,7 @@ handlers:
         formatter: default
 
 loggers:
-    "": # root logger
+    "": # root logger (your app, asyncio, etc.)
         handlers: [default]
         level: INFO
         propagate: false
@@ -28,6 +28,31 @@ loggers:
         propagate: false
 
     uvicorn.access:
+        handlers: [default]
+        level: INFO
+        propagate: false
+
+    livekit:
+        handlers: [default]
+        level: DEBUG
+        propagate: false
+
+    livekit.agents:
+        handlers: [default]
+        level: DEBUG
+        propagate: false
+
+    livekit.rtc:
+        handlers: [default]
+        level: DEBUG
+        propagate: false
+
+    livekit.plugins:
+        handlers: [default]
+        level: INFO
+        propagate: false
+
+    asyncio:
         handlers: [default]
         level: INFO
         propagate: false

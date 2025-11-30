@@ -7,20 +7,20 @@ echo "Starting Agent Backend Services..."
 
 # Start the FastAPI server in the background
 echo "Starting FastAPI server..."
-uv run python main.py &
+uv run python src/main.py &
 FASTAPI_PID=$!
 
 # Wait a moment for FastAPI to start
-sleep 3
+sleep 5
 
 # Start the LiveKit agent
 echo "Starting LiveKit Agent..."
-uv run python main.py --agent &
+uv run python src/main.py dev &
 AGENT_PID=$!
 
 # Function to handle shutdown
 cleanup() {
-    echo "🛑 Shutting down services..."
+    echo "Shutting down services..."
     kill $FASTAPI_PID $AGENT_PID 2>/dev/null || true
     exit 0
 }

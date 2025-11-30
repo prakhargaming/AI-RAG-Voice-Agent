@@ -9,8 +9,8 @@ import {
     useConnectionState,
 } from "@livekit/components-react";
 import "@livekit/components-styles";
+import Logo from "./components/Logo";
 
-// Backend API URL - update this to match your FastAPI server
 const API_URL = "http://localhost:8000";
 
 function AgentInterface() {
@@ -20,11 +20,11 @@ function AgentInterface() {
     const getStateColor = () => {
         switch (state) {
             case "listening":
-                return "#00ff88";
+                return "#FFFFFF";
             case "thinking":
-                return "#ffaa00";
+                return "#AAAAAA";
             case "speaking":
-                return "#00aaff";
+                return "#FFFFFF";
             default:
                 return "#666666";
         }
@@ -44,40 +44,39 @@ function AgentInterface() {
     };
 
     return (
-        <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-gray-900 via-blue-900 to-gray-900 p-8">
+        <div className="flex flex-col items-center justify-center min-h-screen bg-black p-8">
             <div className="max-w-2xl w-full">
                 {/* Header */}
                 <div className="text-center mb-8">
-                    <h1 className="text-6xl font-bold text-cyan-400 mb-2 font-mono tracking-wider">
-                        RIVET
+                    <h1 className="text-6xl font-bold text-white mb-2 tracking-wider">
+                        BLUEJAY
                     </h1>
                     <p className="text-gray-400 text-sm tracking-wide">
-                        ORBITAL STATION 7 • MAINTENANCE DROID INTERFACE
+                        AI ASSISTANT INTERFACE
                     </p>
                 </div>
 
                 {/* Visualizer Card */}
-                <div className="bg-gray-800/50 backdrop-blur-sm rounded-lg border border-cyan-500/30 p-8 mb-4">
+                <div className="bg-black border border-white p-8 mb-4">
                     {/* Connection Status */}
                     <div className="flex items-center justify-between mb-6">
                         <div className="flex items-center gap-2">
                             <div
-                                className={`w-3 h-3 rounded-full ${
+                                className={`w-3 h-3 ${
                                     connectionState === "connected"
-                                        ? "bg-green-400 animate-pulse"
-                                        : "bg-red-400"
+                                        ? "bg-white animate-pulse"
+                                        : "bg-gray-600"
                                 }`}
                             />
-                            <span className="text-gray-300 text-sm font-mono">
+                            <span className="text-gray-300 text-sm">
                                 {connectionState === "connected"
                                     ? "CONNECTED"
                                     : "DISCONNECTED"}
                             </span>
                         </div>
                         <div
-                            className="text-sm font-mono font-bold px-3 py-1 rounded"
+                            className="text-sm font-bold px-3 py-1"
                             style={{
-                                backgroundColor: getStateColor() + "20",
                                 color: getStateColor(),
                                 border: `1px solid ${getStateColor()}`,
                             }}
@@ -87,7 +86,7 @@ function AgentInterface() {
                     </div>
 
                     {/* Audio Visualizer */}
-                    <div className="h-64 flex items-center justify-center bg-gray-900/50 rounded-lg border border-gray-700">
+                    <div className="h-64 flex items-center justify-center bg-black border border-gray-700">
                         {audioTrack ? (
                             <BarVisualizer
                                 state={state}
@@ -112,42 +111,38 @@ function AgentInterface() {
 
                     {/* Status Text */}
                     <div className="mt-6 text-center">
-                        <p className="text-gray-400 text-sm font-mono">
+                        <p className="text-gray-400 text-sm">
                             {state === "listening" &&
-                                "Speak now - RIVET is listening..."}
+                                "Speak now - the assistant is listening..."}
                             {state === "thinking" &&
-                                "RIVET is accessing the Station Manual..."}
+                                "The assistant is processing..."}
                             {state === "speaking" &&
-                                "Receiving transmission from RIVET..."}
+                                "Receiving transmission from the assistant..."}
                             {state === "initializing" &&
-                                "Establishing connection to maintenance systems..."}
+                                "Establishing connection to systems..."}
                         </p>
                     </div>
                 </div>
 
                 {/* Instructions */}
-                <div className="bg-gray-800/30 backdrop-blur-sm rounded-lg border border-gray-700/50 p-6">
-                    <h3 className="text-cyan-400 font-mono text-sm mb-3 flex items-center gap-2">
+                <div className="bg-black border border-gray-700/50 p-6">
+                    <h3 className="text-white text-sm mb-3 flex items-center gap-2">
                         <span className="text-lg">⚠️</span>
                         SYSTEM INSTRUCTIONS
                     </h3>
                     <ul className="text-gray-400 text-sm space-y-2">
                         <li className="flex items-start gap-2">
-                            <span className="text-cyan-500 mt-1">▸</span>
+                            <span className="text-white mt-1">▸</span>
+                            <span>Ask the assistant about any topic</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                            <span className="text-white mt-1">▸</span>
                             <span>
-                                Ask RIVET about ship repairs or technical
-                                protocols
+                                Request a status scan (e.g., "scan the system")
                             </span>
                         </li>
                         <li className="flex items-start gap-2">
-                            <span className="text-cyan-500 mt-1">▸</span>
-                            <span>
-                                Request system status scans (e.g., "scan life
-                                support")
-                            </span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                            <span className="text-cyan-500 mt-1">▸</span>
+                            <span className="text-white mt-1">▸</span>
                             <span>
                                 Microphone permission required - check browser
                                 settings
@@ -190,7 +185,7 @@ function ManualUpload({ onUploadComplete }) {
         }
 
         setIsUploading(true);
-        setUploadProgress("Uploading manual...");
+        setUploadProgress("Uploading document...");
         setError("");
 
         try {
@@ -208,12 +203,11 @@ function ManualUpload({ onUploadComplete }) {
             }
 
             const data = await response.json();
-            setUploadProgress("Building RAG index... This may take a moment.");
+            setUploadProgress("Building index... This may take a moment.");
 
-            // Wait a moment for index to be fully built
             await new Promise((resolve) => setTimeout(resolve, 1000));
 
-            setUploadProgress("✓ Manual indexed successfully!");
+            setUploadProgress("✓ Document indexed successfully!");
             setTimeout(() => {
                 onUploadComplete();
             }, 1500);
@@ -225,33 +219,26 @@ function ManualUpload({ onUploadComplete }) {
     };
 
     return (
-        <div className="flex items-center justify-center min-h-screen bg-gradient-to-b from-gray-900 via-blue-900 to-gray-900 p-8">
+        <div className="flex items-center justify-center min-h-screen bg-black p-8">
             <div className="max-w-md w-full">
                 {/* Logo */}
-                <div className="text-center mb-8">
-                    <h1 className="text-6xl font-bold text-cyan-400 mb-2 font-mono tracking-wider">
-                        RIVET
-                    </h1>
-                    <p className="text-gray-400 text-sm tracking-wide mb-4">
-                        ORBITAL STATION 7 • MAINTENANCE DROID
-                    </p>
-                    <div className="h-1 w-32 bg-gradient-to-r from-transparent via-cyan-500 to-transparent mx-auto" />
-                </div>
+                <Logo subtitle="Your AI Powered Car Mechanic" />
 
                 {/* Upload Form */}
-                <div className="bg-gray-800/50 backdrop-blur-sm rounded-lg border border-cyan-500/30 p-8">
-                    <h2 className="text-cyan-400 font-mono text-lg mb-2 text-center">
-                        UPLOAD STATION MANUAL
+                <div className="bg-black border border-white p-8">
+                    <h2 className="text-white text-lg font-bold mb-2 text-left">
+                        UPLOAD DOCUMENT
                     </h2>
-                    <p className="text-gray-400 text-sm text-center mb-6">
-                        Required before establishing connection
+                    <p className="text-gray-400 text-sm text-left mb-6">
+                        Required before establishing connection. This document
+                        serves as the RAG database for the agent.
                     </p>
-
+                    <div className="h-3" />
                     <div className="space-y-4">
                         {/* File Input */}
                         <div>
-                            <label className="block text-gray-400 text-sm font-mono mb-2">
-                                MANUAL FILE (PDF or TXT)
+                            <label className="block text-gray-400 text-sm mb-2">
+                                DOCUMENT FILE (PDF or TXT)
                             </label>
                             <div className="relative">
                                 <input
@@ -259,11 +246,11 @@ function ManualUpload({ onUploadComplete }) {
                                     accept=".pdf,.txt"
                                     onChange={handleFileChange}
                                     disabled={isUploading}
-                                    className="w-full bg-gray-900/50 border border-gray-600 rounded px-4 py-3 text-white font-mono focus:border-cyan-500 focus:outline-none transition file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-mono file:bg-cyan-600 file:text-white hover:file:bg-cyan-500 disabled:opacity-50"
+                                    className="w-full bg-black border border-gray-600 px-4 py-3 text-white focus:border-white focus:outline-none transition file:mr-4 file:py-2 file:px-4 file:border-0 file:text-sm file:bg-white file:text-black hover:file:bg-gray-300 disabled:opacity-50"
                                 />
                             </div>
                             {file && (
-                                <p className="text-cyan-400 text-xs font-mono mt-2">
+                                <p className="text-white text-xs mt-2">
                                     Selected: {file.name} (
                                     {(file.size / 1024).toFixed(2)} KB)
                                 </p>
@@ -272,8 +259,8 @@ function ManualUpload({ onUploadComplete }) {
 
                         {/* Upload Progress */}
                         {uploadProgress && (
-                            <div className="bg-cyan-900/30 border border-cyan-500 rounded p-3">
-                                <p className="text-cyan-400 text-sm font-mono text-center">
+                            <div className="bg-gray-900/30 border border-white p-3">
+                                <p className="text-white text-sm text-center">
                                     {uploadProgress}
                                 </p>
                             </div>
@@ -281,8 +268,8 @@ function ManualUpload({ onUploadComplete }) {
 
                         {/* Error Display */}
                         {error && (
-                            <div className="bg-red-900/30 border border-red-500 rounded p-3">
-                                <p className="text-red-400 text-sm font-mono">
+                            <div className="bg-red-900/30 border border-red-500 p-3">
+                                <p className="text-red-400 text-sm">
                                     ⚠️ {error}
                                 </p>
                             </div>
@@ -292,25 +279,27 @@ function ManualUpload({ onUploadComplete }) {
                         <button
                             onClick={handleUpload}
                             disabled={!file || isUploading}
-                            className="w-full bg-cyan-600 hover:bg-cyan-500 disabled:bg-gray-600 text-white font-mono font-bold py-3 px-6 rounded transition transform hover:scale-105 active:scale-95 disabled:transform-none"
+                            className="w-full bg-white hover:bg-gray-300 disabled:bg-gray-600 text-black font-bold py-3 px-6 transition transform hover:scale-105 active:scale-95 disabled:transform-none"
                         >
                             {isUploading
                                 ? "UPLOADING..."
-                                : "UPLOAD & INDEX MANUAL"}
+                                : "UPLOAD & INDEX DOCUMENT"}
                         </button>
                     </div>
                 </div>
 
                 {/* Info Box */}
-                <div className="mt-6 bg-gray-800/30 backdrop-blur-sm rounded-lg border border-gray-700/50 p-4">
-                    <h3 className="text-cyan-400 font-mono text-xs mb-2 flex items-center gap-2">
+                <div className="mt-6 bg-black border border-gray-700/50 p-4">
+                    <h3 className="text-white text-xs mb-2 flex items-center gap-2">
                         <span>ℹ️</span>
                         SYSTEM INFO
                     </h3>
                     <ul className="text-gray-400 text-xs space-y-1">
-                        <li>• Manual must be uploaded before voice sessions</li>
+                        <li>
+                            • Document must be uploaded before voice sessions
+                        </li>
                         <li>• Supports PDF and TXT formats</li>
-                        <li>• RAG indexing may take 10-30 seconds</li>
+                        <li>• Indexing may take 10-30 seconds</li>
                     </ul>
                 </div>
             </div>
@@ -319,8 +308,8 @@ function ManualUpload({ onUploadComplete }) {
 }
 
 function ConnectionForm({ onConnect }) {
-    const [roomName, setRoomName] = useState("station-7");
-    const [participantName, setParticipantName] = useState("Commander");
+    const [roomName, setRoomName] = useState("assistant-room");
+    const [participantName, setParticipantName] = useState("User");
     const [isConnecting, setIsConnecting] = useState(false);
     const [error, setError] = useState("");
 
@@ -342,10 +331,9 @@ function ConnectionForm({ onConnect }) {
             if (!response.ok) {
                 const errorData = await response.json();
 
-                // Handle 428 Precondition Required (manual not uploaded)
                 if (response.status === 428) {
                     throw new Error(
-                        "Manual must be uploaded first. Please return to upload screen.",
+                        "Document must be uploaded first. Please return to upload screen.",
                     );
                 }
 
@@ -364,42 +352,41 @@ function ConnectionForm({ onConnect }) {
     };
 
     return (
-        <div className="flex items-center justify-center min-h-screen bg-gradient-to-b from-gray-900 via-blue-900 to-gray-900 p-8">
+        <div className="flex items-center justify-center min-h-screen bg-black p-8">
             <div className="max-w-md w-full">
                 {/* Logo */}
                 <div className="text-center mb-8">
-                    <h1 className="text-6xl font-bold text-cyan-400 mb-2 font-mono tracking-wider">
-                        RIVET
+                    <h1 className="text-6xl font-bold text-white mb-2 tracking-wider">
+                        BLUEJAY
                     </h1>
                     <p className="text-gray-400 text-sm tracking-wide mb-4">
-                        ORBITAL STATION 7 • MAINTENANCE DROID
+                        AI ASSISTANT
                     </p>
-                    <div className="h-1 w-32 bg-gradient-to-r from-transparent via-cyan-500 to-transparent mx-auto" />
                 </div>
 
                 {/* Connection Form */}
-                <div className="bg-gray-800/50 backdrop-blur-sm rounded-lg border border-cyan-500/30 p-8">
-                    <h2 className="text-cyan-400 font-mono text-lg mb-6 text-center">
+                <div className="bg-black border border-white p-8">
+                    <h2 className="text-white text-lg mb-6 text-center">
                         ESTABLISH CONNECTION
                     </h2>
 
                     <div className="space-y-4">
                         <div>
-                            <label className="block text-gray-400 text-sm font-mono mb-2">
-                                STATION ID
+                            <label className="block text-gray-400 text-sm mb-2">
+                                ROOM ID
                             </label>
                             <input
                                 type="text"
                                 value={roomName}
                                 onChange={(e) => setRoomName(e.target.value)}
-                                className="w-full bg-gray-900/50 border border-gray-600 rounded px-4 py-3 text-white font-mono focus:border-cyan-500 focus:outline-none transition"
-                                placeholder="station-7"
+                                className="w-full bg-black border border-gray-600 px-4 py-3 text-white focus:border-white focus:outline-none transition"
+                                placeholder="assistant-room"
                                 required
                             />
                         </div>
 
                         <div>
-                            <label className="block text-gray-400 text-sm font-mono mb-2">
+                            <label className="block text-gray-400 text-sm mb-2">
                                 OPERATOR NAME
                             </label>
                             <input
@@ -408,15 +395,15 @@ function ConnectionForm({ onConnect }) {
                                 onChange={(e) =>
                                     setParticipantName(e.target.value)
                                 }
-                                className="w-full bg-gray-900/50 border border-gray-600 rounded px-4 py-3 text-white font-mono focus:border-cyan-500 focus:outline-none transition"
-                                placeholder="Commander"
+                                className="w-full bg-black border border-gray-600 px-4 py-3 text-white focus:border-white focus:outline-none transition"
+                                placeholder="User"
                                 required
                             />
                         </div>
 
                         {error && (
-                            <div className="bg-red-900/30 border border-red-500 rounded p-3">
-                                <p className="text-red-400 text-sm font-mono">
+                            <div className="bg-red-900/30 border border-red-500 p-3">
+                                <p className="text-red-400 text-sm">
                                     ⚠️ {error}
                                 </p>
                             </div>
@@ -425,7 +412,7 @@ function ConnectionForm({ onConnect }) {
                         <button
                             onClick={handleSubmit}
                             disabled={isConnecting}
-                            className="w-full bg-cyan-600 hover:bg-cyan-500 disabled:bg-gray-600 text-white font-mono font-bold py-3 px-6 rounded transition transform hover:scale-105 active:scale-95"
+                            className="w-full bg-white hover:bg-gray-300 disabled:bg-gray-600 text-black font-bold py-3 px-6 transition transform hover:scale-105 active:scale-95"
                         >
                             {isConnecting ? "CONNECTING..." : "INITIATE LINK"}
                         </button>
@@ -434,7 +421,7 @@ function ConnectionForm({ onConnect }) {
 
                 {/* Footer Note */}
                 <div className="mt-6 text-center">
-                    <p className="text-gray-500 text-xs font-mono">
+                    <p className="text-gray-500 text-xs">
                         Ensure FastAPI backend is running on {API_URL}
                     </p>
                 </div>
@@ -448,7 +435,6 @@ export default function App() {
     const [isManualUploaded, setIsManualUploaded] = useState(false);
     const [isCheckingStatus, setIsCheckingStatus] = useState(true);
 
-    // Check if manual is already uploaded on mount
     useEffect(() => {
         const checkStatus = async () => {
             try {
@@ -479,33 +465,29 @@ export default function App() {
         setIsManualUploaded(true);
     }, []);
 
-    // Show loading while checking status
     if (isCheckingStatus) {
         return (
-            <div className="flex items-center justify-center min-h-screen bg-gradient-to-b from-gray-900 via-blue-900 to-gray-900">
+            <div className="flex items-center justify-center min-h-screen bg-black">
                 <div className="text-center">
-                    <div className="text-6xl font-bold text-cyan-400 mb-4 font-mono animate-pulse">
-                        RIVET
+                    <div className="text-6xl font-bold text-white mb-4 animate-pulse">
+                        BLUEJAY
                     </div>
-                    <p className="text-gray-400 font-mono text-sm">
-                        INITIALIZING SYSTEMS...
+                    <p className="text-gray-400 text-sm">
+                        Establishing Connection...
                     </p>
                 </div>
             </div>
         );
     }
 
-    // Show upload screen if manual not uploaded
     if (!isManualUploaded) {
         return <ManualUpload onUploadComplete={handleUploadComplete} />;
     }
 
-    // Show connection form if not connected
     if (!connectionInfo) {
         return <ConnectionForm onConnect={handleConnect} />;
     }
 
-    // Show voice interface when connected
     return (
         <LiveKitRoom
             token={connectionInfo.token}
