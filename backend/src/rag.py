@@ -42,15 +42,25 @@ def _compute_file_hash(file_path: str) -> str:
 
 
 def _load_document_mapping() -> dict:
-    """Load the document hash -> storage path mapping."""
-    if os.path.exists(MAPPING_FILE):
+    """Load the document hash -> storage path mapping.
+    If the mapping file doesn't exist, create it as an empty JSON object.
+    """
+    if not os.path.exists(MAPPING_FILE):
+        # Create an empty JSON file
         try:
-            with open(MAPPING_FILE, "r") as f:
-                return json.load(f)
+            with open(MAPPING_FILE, "w") as f:
+                json.dump({}, f)
         except Exception as e:
-            logger.warning(f"Could not load mapping file: {e}")
-            return {}
-    return {}
+            logger.warning(f"Could not create mapping file: {e}")
+        return {}
+
+    # File exists – try to load it
+    try:
+        with open(MAPPING_FILE, "r") as f:
+            return json.load(f)
+    except Exception as e:
+        logger.warning(f"Could not load mapping file: {e}")
+        return {}
 
 
 def _save_document_mapping(mapping: dict):

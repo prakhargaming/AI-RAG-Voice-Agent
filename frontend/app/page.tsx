@@ -12,7 +12,7 @@ import "@livekit/components-styles";
 import Logo from "./components/Logo";
 
 function AgentInterface() {
-    const { state, audioTrack, chatHistory = [] } = useVoiceAssistant();
+    const { state, audioTrack, agentTranscriptions } = useVoiceAssistant();
     const connectionState = useConnectionState();
 
     const getStateColor = () => {
@@ -115,19 +115,17 @@ function AgentInterface() {
                         LIVE TRANSCRIPT
                     </h3>
                     <div className="h-48 overflow-y-auto space-y-2 pr-2 text-sm">
-                        {chatHistory.length > 0 ? (
-                            chatHistory.map((entry, index) => (
-                                <div key={index}>
-                                    <span
-                                        className={`font-bold ${
-                                            entry.from === "human"
-                                                ? "text-white"
-                                                : "text-gray-400"
-                                        }`}
-                                    >
-                                        {entry.from === "human" ? "You" : "Shulk"}:
+                        {/* 2. Update render loop for agentTranscriptions */}
+                        {agentTranscriptions &&
+                        agentTranscriptions.length > 0 ? (
+                            agentTranscriptions.map((segment) => (
+                                <div key={segment.id}>
+                                    <span className="font-bold text-gray-400">
+                                        Shulk:
                                     </span>{" "}
-                                    <span className="text-gray-300">{entry.message}</span>
+                                    <span className="text-gray-300">
+                                        {segment.text}
+                                    </span>
                                 </div>
                             ))
                         ) : (

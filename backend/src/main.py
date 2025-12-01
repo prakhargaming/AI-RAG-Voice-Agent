@@ -206,7 +206,7 @@ async def upload_manual(
 async def set_car(request: CarNameRequest, dependencies=[Depends(get_api_key)]):
     """Sets the car name for the agent to be aware of."""
     try:
-        with open(CAR_STATE_PATH, "w") as f:
+        with open(CAR_STATE_PATH, "w+") as f:
             f.write(request.carName)
 
         logger_server.info(f"Car name saved to file: {request.carName}")
