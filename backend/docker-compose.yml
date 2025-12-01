@@ -1,9 +1,7 @@
-version: "3.8"
-
 services:
-    rivet-backend:
+    agent-backend:
         build: .
-        container_name: bluejay-backend
+        container_name: agent-backend
         ports:
             - "8000:8000"
         environment:
@@ -18,7 +16,6 @@ services:
             - PRAKHAR_API_NAME=${PRAKHAR_API_NAME}
             - PORT=8000
         volumes:
-            # Persist uploads and RAG index
             - ./uploads:/app/uploads
             - ./storage:/app/storage
         restart: unless-stopped
