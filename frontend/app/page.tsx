@@ -12,7 +12,7 @@ import "@livekit/components-styles";
 import Logo from "./components/Logo";
 
 function AgentInterface() {
-    const { state, audioTrack } = useVoiceAssistant();
+    const { state, audioTrack, chatHistory = [] } = useVoiceAssistant();
     const connectionState = useConnectionState();
 
     const getStateColor = () => {
@@ -109,8 +109,37 @@ function AgentInterface() {
                     </div>
                 </div>
 
+                {/* Live Transcript */}
+                <div className="bg-black border border-gray-700/50 p-4 mb-4">
+                    <h3 className="text-white text-xs mb-2 flex items-center gap-2">
+                        LIVE TRANSCRIPT
+                    </h3>
+                    <div className="h-48 overflow-y-auto space-y-2 pr-2 text-sm">
+                        {chatHistory.length > 0 ? (
+                            chatHistory.map((entry, index) => (
+                                <div key={index}>
+                                    <span
+                                        className={`font-bold ${
+                                            entry.from === "human"
+                                                ? "text-white"
+                                                : "text-gray-400"
+                                        }`}
+                                    >
+                                        {entry.from === "human" ? "You" : "Shulk"}:
+                                    </span>{" "}
+                                    <span className="text-gray-300">{entry.message}</span>
+                                </div>
+                            ))
+                        ) : (
+                            <div className="text-gray-500 flex items-center justify-center h-full">
+                                <p>Transcript will appear here...</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
                 {/* Instructions */}
-                <div className="mt-6 bg-black border border-gray-700/50 p-4">
+                <div className="bg-black border border-gray-700/50 p-4">
                     <h3 className="text-white text-xs mb-2 flex items-center gap-2">
                         SYSTEM INFO
                     </h3>
