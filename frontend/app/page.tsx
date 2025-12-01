@@ -90,12 +90,6 @@ function AgentInterface() {
                                 state={state}
                                 barCount={32}
                                 trackRef={audioTrack}
-                                options={{
-                                    barWidth: 4,
-                                    barSpacing: 4,
-                                    minHeight: 8,
-                                    maxHeight: 200,
-                                }}
                             />
                         ) : (
                             <div className="text-gray-500 text-center">
@@ -157,13 +151,13 @@ function AgentInterface() {
     );
 }
 
-function ManualUpload({ onUploadComplete }) {
+function ManualUpload({ onUploadComplete }: { onUploadComplete: () => void }) {
     const [file, setFile] = useState(null);
     const [isUploading, setIsUploading] = useState(false);
     const [uploadProgress, setUploadProgress] = useState("");
     const [error, setError] = useState("");
 
-    const handleFileChange = (e) => {
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const selectedFile = e.target.files?.[0];
         if (selectedFile) {
             const validTypes = ["application/pdf", "text/plain"];
@@ -191,13 +185,10 @@ function ManualUpload({ onUploadComplete }) {
             const formData = new FormData();
             formData.append("file", file);
 
-            const response = await fetch(
-                `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/upload-manual`,
-                {
-                    method: "POST",
-                    body: formData,
-                },
-            );
+            const response = await fetch(`/api/upload-manual`, {
+                method: "POST",
+                body: formData,
+            });
 
             if (!response.ok) {
                 const errorData = await response.json();
@@ -321,14 +312,11 @@ function ConnectionForm({ onConnect }) {
 
         try {
             // Set car name
-            const carResponse = await fetch(
-                `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/car`,
-                {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ carName }),
-                },
-            );
+            const carResponse = await fetch(`/api/car`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ carName }),
+            });
 
             if (!carResponse.ok) {
                 const errorData = await carResponse.json();
@@ -336,17 +324,14 @@ function ConnectionForm({ onConnect }) {
             }
 
             // Get LiveKit token
-            const response = await fetch(
-                `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/token`,
-                {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        roomName: "assistant-room",
-                        participantName: "User",
-                    }),
-                },
-            );
+            const response = await fetch(`/api/token`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    roomName: "assistant-room",
+                    participantName: "User",
+                }),
+            });
 
             if (!response.ok) {
                 const errorData = await response.json();
@@ -439,9 +424,7 @@ export default function App() {
         const checkStatus = async () => {
             console.log(`${process.env.NEXT_PUBLIC_BACKEND_API_URL}/status`);
             try {
-                const response = await fetch(
-                    `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/status`,
-                );
+                const response = await fetch(`/api/status`);
                 if (response.ok) {
                     const data = await response.json();
                     setIsManualUploaded(data.manual_uploaded);

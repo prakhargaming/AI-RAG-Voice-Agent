@@ -14,6 +14,8 @@ services:
             - DEEPGRAM_API_KEY=${DEEPGRAM_API_KEY}
             - CARTESIA_API_KEY=${CARTESIA_API_KEY}
             - BRAVE_API_KEY=${BRAVE_API_KEY}
+            - PRAKHAR_API_SECRET=${PRAKHAR_API_SECRET}
+            - PRAKHAR_API_NAME=${PRAKHAR_API_NAME}
             - PORT=8000
         volumes:
             # Persist uploads and RAG index
