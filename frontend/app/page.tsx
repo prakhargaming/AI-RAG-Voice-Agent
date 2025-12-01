@@ -4,14 +4,12 @@ import React, { useState, useCallback, useEffect } from "react";
 import {
     LiveKitRoom,
     useVoiceAssistant,
+    useConnectionState,
     BarVisualizer,
     RoomAudioRenderer,
-    useConnectionState,
 } from "@livekit/components-react";
 import "@livekit/components-styles";
 import Logo from "./components/Logo";
-
-const API_URL = "http://localhost:8000";
 
 function AgentInterface() {
     const { state, audioTrack } = useVoiceAssistant();
@@ -138,7 +136,8 @@ function AgentInterface() {
                         <li className="flex items-start gap-2">
                             <span className="text-white mt-1">▸</span>
                             <span>
-                                Request a status scan (e.g., "scan the system")
+                                Request a status scan (e.g., `&quotscan the
+                                system`&quot)
                             </span>
                         </li>
                         <li className="flex items-start gap-2">
@@ -192,10 +191,13 @@ function ManualUpload({ onUploadComplete }) {
             const formData = new FormData();
             formData.append("file", file);
 
-            const response = await fetch(`${API_URL}/upload-manual`, {
-                method: "POST",
-                body: formData,
-            });
+            const response = await fetch(
+                `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/upload-manual`,
+                {
+                    method: "POST",
+                    body: formData,
+                },
+            );
 
             if (!response.ok) {
                 const errorData = await response.json();
@@ -308,8 +310,7 @@ function ManualUpload({ onUploadComplete }) {
 }
 
 function ConnectionForm({ onConnect }) {
-    const [roomName, setRoomName] = useState("assistant-room");
-    const [participantName, setParticipantName] = useState("User");
+    const [carName, setCarName] = useState("");
     const [isConnecting, setIsConnecting] = useState(false);
     const [error, setError] = useState("");
 
@@ -319,24 +320,36 @@ function ConnectionForm({ onConnect }) {
         setIsConnecting(true);
 
         try {
-            const response = await fetch(`${API_URL}/token`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    roomName,
-                    participantName,
-                }),
-            });
+            // Set car name
+            const carResponse = await fetch(
+                `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/car`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ carName }),
+                },
+            );
+
+            if (!carResponse.ok) {
+                const errorData = await carResponse.json();
+                throw new Error(errorData.detail || "Failed to set car name");
+            }
+
+            // Get LiveKit token
+            const response = await fetch(
+                `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/token`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        roomName: "assistant-room",
+                        participantName: "User",
+                    }),
+                },
+            );
 
             if (!response.ok) {
                 const errorData = await response.json();
-
-                if (response.status === 428) {
-                    throw new Error(
-                        "Document must be uploaded first. Please return to upload screen.",
-                    );
-                }
-
                 throw new Error(
                     errorData.detail ||
                         `Failed to get token: ${response.statusText}`,
@@ -370,33 +383,17 @@ function ConnectionForm({ onConnect }) {
                         ESTABLISH CONNECTION
                     </h2>
 
-                    <div className="space-y-4">
+                    <form onSubmit={handleSubmit} className="space-y-4">
                         <div>
                             <label className="block text-gray-400 text-sm mb-2">
-                                ROOM ID
+                                CAR NAME
                             </label>
                             <input
                                 type="text"
-                                value={roomName}
-                                onChange={(e) => setRoomName(e.target.value)}
+                                value={carName}
+                                onChange={(e) => setCarName(e.target.value)}
                                 className="w-full bg-black border border-gray-600 px-4 py-3 text-white focus:border-white focus:outline-none transition"
-                                placeholder="assistant-room"
-                                required
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-gray-400 text-sm mb-2">
-                                OPERATOR NAME
-                            </label>
-                            <input
-                                type="text"
-                                value={participantName}
-                                onChange={(e) =>
-                                    setParticipantName(e.target.value)
-                                }
-                                className="w-full bg-black border border-gray-600 px-4 py-3 text-white focus:border-white focus:outline-none transition"
-                                placeholder="User"
+                                placeholder="e.g. Honda Civic 2023"
                                 required
                             />
                         </div>
@@ -410,19 +407,20 @@ function ConnectionForm({ onConnect }) {
                         )}
 
                         <button
-                            onClick={handleSubmit}
-                            disabled={isConnecting}
+                            type="submit"
+                            disabled={isConnecting || !carName}
                             className="w-full bg-white hover:bg-gray-300 disabled:bg-gray-600 text-black font-bold py-3 px-6 transition transform hover:scale-105 active:scale-95"
                         >
                             {isConnecting ? "CONNECTING..." : "INITIATE LINK"}
                         </button>
-                    </div>
+                    </form>
                 </div>
 
                 {/* Footer Note */}
                 <div className="mt-6 text-center">
                     <p className="text-gray-500 text-xs">
-                        Ensure FastAPI backend is running on {API_URL}
+                        Ensure FastAPI backend is running on{" "}
+                        {process.env.NEXT_PUBLIC_BACKEND_API_URL}
                     </p>
                 </div>
             </div>
@@ -434,17 +432,25 @@ export default function App() {
     const [connectionInfo, setConnectionInfo] = useState(null);
     const [isManualUploaded, setIsManualUploaded] = useState(false);
     const [isCheckingStatus, setIsCheckingStatus] = useState(true);
+    const [backendConnectionFailed, setBackendConnectionFailed] =
+        useState(false);
 
     useEffect(() => {
         const checkStatus = async () => {
+            console.log(`${process.env.NEXT_PUBLIC_BACKEND_API_URL}/status`);
             try {
-                const response = await fetch(`${API_URL}/status`);
+                const response = await fetch(
+                    `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/status`,
+                );
                 if (response.ok) {
                     const data = await response.json();
                     setIsManualUploaded(data.manual_uploaded);
+                } else {
+                    setBackendConnectionFailed(true);
                 }
             } catch (err) {
                 console.error("Failed to check status:", err);
+                setBackendConnectionFailed(true);
             } finally {
                 setIsCheckingStatus(false);
             }
@@ -474,6 +480,21 @@ export default function App() {
                     </div>
                     <p className="text-gray-400 text-sm">
                         Establishing Connection...
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
+    if (backendConnectionFailed) {
+        return (
+            <div className="flex items-center justify-center min-h-screen bg-black">
+                <div className="text-center">
+                    <h1 className="text-2xl font-bold text-white mb-4">
+                        Connection to Backend Failed
+                    </h1>
+                    <p className="text-gray-400">
+                        Please make sure the backend server is running.
                     </p>
                 </div>
             </div>

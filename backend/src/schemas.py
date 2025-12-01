@@ -1,6 +1,10 @@
 from pydantic import BaseModel
 
 
+class CarNameRequest(BaseModel):
+    carName: str
+
+
 class TokenRequest(BaseModel):
     roomName: str
     participantName: str

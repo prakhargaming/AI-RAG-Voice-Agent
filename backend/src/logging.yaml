@@ -34,17 +34,17 @@ loggers:
 
     livekit:
         handlers: [default]
-        level: DEBUG
+        level: INFO
         propagate: false
 
     livekit.agents:
         handlers: [default]
-        level: DEBUG
+        level: INFO
         propagate: false
 
     livekit.rtc:
         handlers: [default]
-        level: DEBUG
+        level: INFO
         propagate: false
 
     livekit.plugins:

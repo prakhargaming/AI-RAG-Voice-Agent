@@ -4,11 +4,13 @@ import os
 import secrets
 from pathlib import Path
 
+import aiohttp
 import uvicorn
 import yaml
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import APIKeyHeader
 from livekit import api
 from livekit.agents import (
     Agent,
@@ -21,24 +23,51 @@ from livekit.agents import (
     function_tool,
 )
 from livekit.plugins import cartesia, deepgram, google, silero
+from pydantic import BaseModel
 
+from prompts import personality
 from rag import create_index_from_file, is_index_ready, query_station_manual
-from schemas import TokenRequest, TokenResponse
+from schemas import CarNameRequest, TokenRequest, TokenResponse
 from settings import AgentSettings
 
 _ = load_dotenv()
 
-# Configure logging
+# Load Files
 BASE_DIR = os.path.dirname(__file__)
 yaml_path = os.path.abspath(os.path.join(BASE_DIR, "logging.yaml"))
+
+# Configure Logging
 with open(yaml_path) as f:
     config = yaml.safe_load(f)
 logging.config.dictConfig(config)
 logger_agent = logging.getLogger("Agent")
 logger_server = logging.getLogger("Server")
 
+
 # Global Manual Ready
-MANUAL_READY = False
+MANUAL_READY: bool = False
+CAR_NAME: str = ""
+PERSONALITY: list[str] = []
+
+# Load Settings
+settings = AgentSettings()  # pyright: ignore[reportCallIssue]
+
+app = FastAPI()
+
+# Define the name of the header clients must send
+API_KEY_NAME = settings.PRAKHAR_API_NAME
+SERVER_API_KEY = settings.PRAKHAR_API_SECRET.get_secret_value()
+api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
+
+
+async def get_api_key(api_key_header: str = Depends(api_key_header)):
+    if api_key_header == SERVER_API_KEY:
+        return api_key_header
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Could not validate credentials",
+    )
+
 
 # ============================================================================
 # FastAPI Application
@@ -56,20 +85,20 @@ app.add_middleware(
 )
 
 # Get LiveKit credentials
-settings = AgentSettings()  # pyright: ignore[reportCallIssue]
 LIVEKIT_API_KEY = settings.LIVEKIT_API_KEY.get_secret_value()
 LIVEKIT_API_SECRET = settings.LIVEKIT_API_SECRET.get_secret_value()
 LIVEKIT_URL = settings.LIVEKIT_URL.get_secret_value()
+
 
 if not all([LIVEKIT_API_KEY, LIVEKIT_API_SECRET, LIVEKIT_URL]):
     raise ValueError("Missing LiveKit credentials in environment variables")
 
 # Upload directory for PDFs
-UPLOAD_DIR = Path("./uploads")
+UPLOAD_DIR = Path(BASE_DIR, "uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 
 
-@app.post("/token", response_model=TokenResponse)
+@app.post("/token", dependencies=[Depends(get_api_key)], response_model=TokenResponse)
 async def generate_token(request: TokenRequest):
     """Generate a LiveKit access token for a participant."""
 
@@ -111,7 +140,9 @@ async def generate_token(request: TokenRequest):
 
 
 @app.post("/upload-manual")
-async def upload_manual(file: UploadFile = File(...)):
+async def upload_manual(
+    file: UploadFile = File(...), dependencies=[Depends(get_api_key)]
+):
     """
     Upload a PDF or text file to create/update the RAG index.
     Accepts: .pdf, .txt files
@@ -150,7 +181,7 @@ async def upload_manual(file: UploadFile = File(...)):
         await create_index_from_file(str(file_path))
         MANUAL_READY = True
 
-        logger_server.info("✅ RAG index ready! Users can now join sessions.")
+        logger_server.info("RAG index ready! Users can now join sessions.")
 
         return {
             "status": "success",
@@ -165,7 +196,19 @@ async def upload_manual(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/status")
+@app.post("/car")
+async def set_car(request: CarNameRequest, dependencies=[Depends(get_api_key)]):
+    """Sets the car name for the agent to be aware of."""
+    global CAR_NAME
+    global PERSONALITY
+    CAR_NAME = request.carName
+    logger_server.info(f"Car name set to: {CAR_NAME}")
+    PERSONALITY = personality.get_personality(CAR_NAME)
+    logger_server.info("Personality loaded")
+    return {"status": "success", "message": f"Car name set to {CAR_NAME}"}
+
+
+@app.get("/status", dependencies=[Depends(get_api_key)])
 async def get_status():
     """Check if the system is ready for voice sessions"""
     return {
@@ -177,10 +220,10 @@ async def get_status():
     }
 
 
-@app.get("/health")
+@app.get("/health", dependencies=[Depends(get_api_key)])
 async def health():
     """Health check endpoint"""
-    return {"status": "healthy", "service": "rivet-backend"}
+    return {"status": "healthy", "service": "agent-backend"}
 
 
 # ============================================================================
@@ -188,16 +231,9 @@ async def health():
 # ============================================================================
 
 
-class StationAssistant(Agent):
+class Mechanic(Agent):
     def __init__(self):
-        super().__init__(
-            instructions=(
-                "You are RIVET, a sarcastic, overworked maintenance droid on Orbital Station 7. "
-                "Your voice should sound metallic and slightly annoyed. "
-                "When asked about technical fixes, you MUST use the 'lookup_manual' tool. "
-                "Keep responses punchy and urgent."
-            )
-        )
+        super().__init__(instructions="\n".join(PERSONALITY))
 
     @function_tool()
     async def lookup_manual(self, context: RunContext, query: str) -> str:
@@ -210,17 +246,33 @@ class StationAssistant(Agent):
         return await query_station_manual(query, verbose=True)
 
     @function_tool()
-    async def scan_system_status(self, context: RunContext, system_name: str) -> str:
-        """Scan the ship's current system status.
+    async def search_web_for_car_info(self, context: RunContext, query: str) -> str:
+        """Search the web for car repair information, specifications, or comparisons.
+        Use this when the question is about a different car model or information not in the manual.
 
         Args:
-            system_name: Name of the system to scan
+            query: The search query (e.g., "2020 Subaru Ascent oil capacity")
         """
-        logger_agent.info(f"Tool Call: Scanning {system_name}")
-        import random
+        logger_agent.info(f"Tool Call: Searching web for '{query}'")
 
-        integrity = random.randint(30, 90)
-        return f"SCAN COMPLETE: {system_name} Integrity at {integrity}%. Pressure fluctuates."
+        # Option 1: Using Brave Search API (recommended)
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                "https://api.search.brave.com/res/v1/web/search",
+                headers={
+                    "X-Subscription-Token": settings.BRAVE_API_KEY.get_secret_value()
+                },
+                params={"q": query, "count": 5},
+            ) as response:
+                data = await response.json()
+
+                # Extract relevant snippets
+                results = []
+                for result in data.get("web", {}).get("results", [])[:3]:
+                    results.append(f"{result['title']}: {result['description']}")
+
+                logger_agent.info("\n\n".join(results))
+                return "\n\n".join(results) if results else "No results found."
 
 
 async def entrypoint(ctx: JobContext):
@@ -236,12 +288,10 @@ async def entrypoint(ctx: JobContext):
         tts=cartesia.TTS(),
     )
 
-    agent = StationAssistant()
+    agent = Mechanic()
     await session.start(agent=agent, room=ctx.room)
 
-    await session.generate_reply(
-        instructions="Say: 'System online. Commander, what did you break this time?'"
-    )
+    await session.generate_reply(instructions="Hi, the names ")
 
 
 def prewarm(proc):
