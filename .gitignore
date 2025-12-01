@@ -108,3 +108,6 @@ next-env.d.ts
 # Local
 backend/src/uploads
 backend/src/storage
+backend/app.log
+backend/src/car_state.txt
+backend/src/document_mapping.json

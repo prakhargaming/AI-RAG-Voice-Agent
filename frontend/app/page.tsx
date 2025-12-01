@@ -44,15 +44,8 @@ function AgentInterface() {
     return (
         <div className="flex flex-col items-center justify-center min-h-screen bg-black p-8">
             <div className="max-w-2xl w-full">
-                {/* Header */}
-                <div className="text-center mb-8">
-                    <h1 className="text-6xl font-bold text-white mb-2 tracking-wider">
-                        BLUEJAY
-                    </h1>
-                    <p className="text-gray-400 text-sm tracking-wide">
-                        AI ASSISTANT INTERFACE
-                    </p>
-                </div>
+                {/* Logo */}
+                <Logo subtitle="AI Powered Car Mechanic" />
 
                 {/* Visualizer Card */}
                 <div className="bg-black border border-white p-8 mb-4">
@@ -117,29 +110,18 @@ function AgentInterface() {
                 </div>
 
                 {/* Instructions */}
-                <div className="bg-black border border-gray-700/50 p-6">
-                    <h3 className="text-white text-sm mb-3 flex items-center gap-2">
-                        <span className="text-lg">⚠️</span>
-                        SYSTEM INSTRUCTIONS
+                <div className="mt-6 bg-black border border-gray-700/50 p-4">
+                    <h3 className="text-white text-xs mb-2 flex items-center gap-2">
+                        SYSTEM INFO
                     </h3>
-                    <ul className="text-gray-400 text-sm space-y-2">
-                        <li className="flex items-start gap-2">
-                            <span className="text-white mt-1">▸</span>
-                            <span>Ask the assistant about any topic</span>
+                    <ul className="text-gray-400 text-xs space-y-1">
+                        <li>
+                            • Ask Shulk about any topic related to the car
+                            manual you uploaded!
                         </li>
-                        <li className="flex items-start gap-2">
-                            <span className="text-white mt-1">▸</span>
-                            <span>
-                                Request a status scan (e.g., `&quotscan the
-                                system`&quot)
-                            </span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                            <span className="text-white mt-1">▸</span>
-                            <span>
-                                Microphone permission required - check browser
-                                settings
-                            </span>
+                        <li>
+                            • You can also ask him about other car and he will
+                            search the web for you.
                         </li>
                     </ul>
                 </div>
@@ -196,11 +178,18 @@ function ManualUpload({ onUploadComplete }: { onUploadComplete: () => void }) {
             }
 
             const data = await response.json();
-            setUploadProgress("Building index... This may take a moment.");
 
-            await new Promise((resolve) => setTimeout(resolve, 1000));
+            // Check if document was cached
+            if (data.cached) {
+                setUploadProgress(
+                    "✓ Document already indexed - loaded from cache!",
+                );
+            } else {
+                setUploadProgress("Building index... This may take a moment.");
+                await new Promise((resolve) => setTimeout(resolve, 1000));
+                setUploadProgress("✓ Document indexed successfully!");
+            }
 
-            setUploadProgress("✓ Document indexed successfully!");
             setTimeout(() => {
                 onUploadComplete();
             }, 1500);
@@ -215,7 +204,7 @@ function ManualUpload({ onUploadComplete }: { onUploadComplete: () => void }) {
         <div className="flex items-center justify-center min-h-screen bg-black p-8">
             <div className="max-w-md w-full">
                 {/* Logo */}
-                <Logo subtitle="Your AI Powered Car Mechanic" />
+                <Logo subtitle="AI Powered Car Mechanic" />
 
                 {/* Upload Form */}
                 <div className="bg-black border border-white p-8">
@@ -284,7 +273,6 @@ function ManualUpload({ onUploadComplete }: { onUploadComplete: () => void }) {
                 {/* Info Box */}
                 <div className="mt-6 bg-black border border-gray-700/50 p-4">
                     <h3 className="text-white text-xs mb-2 flex items-center gap-2">
-                        <span>ℹ️</span>
                         SYSTEM INFO
                     </h3>
                     <ul className="text-gray-400 text-xs space-y-1">
@@ -292,7 +280,8 @@ function ManualUpload({ onUploadComplete }: { onUploadComplete: () => void }) {
                             • Document must be uploaded before voice sessions
                         </li>
                         <li>• Supports PDF and TXT formats</li>
-                        <li>• Indexing may take 10-30 seconds</li>
+                        <li>• Previously indexed documents load instantly</li>
+                        <li>• New documents may take 10-30 seconds to index</li>
                     </ul>
                 </div>
             </div>
@@ -356,15 +345,7 @@ function ConnectionForm({
     return (
         <div className="flex items-center justify-center min-h-screen bg-black p-8">
             <div className="max-w-md w-full">
-                {/* Logo */}
-                <div className="text-center mb-8">
-                    <h1 className="text-6xl font-bold text-white mb-2 tracking-wider">
-                        BLUEJAY
-                    </h1>
-                    <p className="text-gray-400 text-sm tracking-wide mb-4">
-                        AI ASSISTANT
-                    </p>
-                </div>
+                <Logo subtitle="AI Powered Car Mechanic" />
 
                 {/* Connection Form */}
                 <div className="bg-black border border-white p-8">
@@ -404,14 +385,6 @@ function ConnectionForm({
                         </button>
                     </form>
                 </div>
-
-                {/* Footer Note */}
-                <div className="mt-6 text-center">
-                    <p className="text-gray-500 text-xs">
-                        Ensure FastAPI backend is running on{" "}
-                        {process.env.NEXT_PUBLIC_BACKEND_API_URL}
-                    </p>
-                </div>
             </div>
         </div>
     );
@@ -433,8 +406,9 @@ export default function App() {
             try {
                 const response = await fetch(`/api/status`);
                 if (response.ok) {
-                    const data = await response.json();
-                    setIsManualUploaded(data.manual_uploaded);
+                    // Always start with manual upload screen on frontend reload
+                    // User flow requires document upload every session
+                    setIsManualUploaded(false);
                 } else {
                     setBackendConnectionFailed(true);
                 }
@@ -466,7 +440,7 @@ export default function App() {
             <div className="flex items-center justify-center min-h-screen bg-black">
                 <div className="text-center">
                     <div className="text-6xl font-bold text-white mb-4 animate-pulse">
-                        BLUEJAY
+                        Bluejay
                     </div>
                     <p className="text-gray-400 text-sm">
                         Establishing Connection...
@@ -491,6 +465,7 @@ export default function App() {
         );
     }
 
+    // Always show upload screen first
     if (!isManualUploaded) {
         return <ManualUpload onUploadComplete={handleUploadComplete} />;
     }

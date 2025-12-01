@@ -13,8 +13,8 @@ RUN apt-get update && apt-get install -y \
 # 3. Copy uv files
 COPY pyproject.toml uv.lock* ./
 
-# 4. Install dependencies using system python
-RUN uv sync --frozen --system
+# 4. Install dependencies
+RUN uv sync
 
 # 5. Copy the rest of the code
 COPY . .

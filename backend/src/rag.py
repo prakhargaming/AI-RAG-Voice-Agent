@@ -1,3 +1,5 @@
+import hashlib
+import json
 import logging
 import os
 from pathlib import Path
@@ -12,10 +14,12 @@ logger = logging.getLogger(__name__)
 
 # Global index variable
 _index = None
+_index_loaded = False  # Track if we've attempted to load
 BASE_DIR = os.path.dirname(__file__)
 INDEX_STORAGE_PATH = os.path.abspath(os.path.join(BASE_DIR, "storage"))
+MAPPING_FILE = os.path.abspath(os.path.join(BASE_DIR, "document_mapping.json"))
 
-settings = AgentSettings()
+settings = AgentSettings()  # pyright: ignore[reportCallIssue]
 Settings.llm = GoogleGenAI(
     api_key=settings.GOOGLE_API_KEY.get_secret_value(),
     model="models/gemini-2.5-flash",
@@ -25,44 +29,89 @@ Settings.llm = GoogleGenAI(
 Settings.embed_model = GeminiEmbedding(model_name="models/text-embedding-004")
 
 
+def _compute_file_hash(file_path: str) -> str:
+    """Compute SHA-256 hash of a file to uniquely identify it."""
+    sha256_hash = hashlib.sha256()
+    with open(file_path, "rb") as f:
+        # Read file in chunks to handle large files
+        for byte_block in iter(lambda: f.read(4096), b""):
+            sha256_hash.update(byte_block)
+    return sha256_hash.hexdigest()
+
+
+def _load_document_mapping() -> dict:
+    """Load the document hash -> storage path mapping."""
+    if os.path.exists(MAPPING_FILE):
+        try:
+            with open(MAPPING_FILE, "r") as f:
+                return json.load(f)
+        except Exception as e:
+            logger.warning(f"Could not load mapping file: {e}")
+            return {}
+    return {}
+
+
+def _save_document_mapping(mapping: dict):
+    """Save the document hash -> storage path mapping."""
+    try:
+        with open(MAPPING_FILE, "w") as f:
+            json.dump(mapping, indent=2, fp=f)
+        logger.info(f"Saved document mapping to {MAPPING_FILE}")
+    except Exception as e:
+        logger.error(f"Could not save mapping file: {e}")
+
+
+def _get_storage_path_for_hash(file_hash: str) -> str:
+    """Get the storage directory path for a given file hash."""
+    return os.path.join(INDEX_STORAGE_PATH, file_hash)
+
+
 def is_index_ready() -> bool:
     """Check if a RAG index is ready to use"""
     global _index
-
-    # Check if index is in memory
-    if _index is not None:
-        return True
-
-    # Check if index exists on disk
-    storage_path = Path(INDEX_STORAGE_PATH)
-    return storage_path.exists() and (storage_path / "docstore.json").exists()
+    return _index is not None
 
 
-def _get_or_create_index():
-    """Get existing index or return None if not ready"""
-    global _index
+def _load_index_from_hash(file_hash: str) -> VectorStoreIndex:
+    """Load an existing index for a given document hash."""
+    storage_path = _get_storage_path_for_hash(file_hash)
 
-    if _index is not None:
-        return _index
+    if not os.path.exists(storage_path):
+        raise FileNotFoundError(f"Storage path does not exist: {storage_path}")
 
-    # Try to load from storage
-    storage_path = Path(INDEX_STORAGE_PATH)
-    if storage_path.exists():
-        try:
-            from llama_index.core import StorageContext, load_index_from_storage
+    from llama_index.core import StorageContext, load_index_from_storage
 
-            storage_context = StorageContext.from_defaults(
-                persist_dir=INDEX_STORAGE_PATH
-            )
-            _index = load_index_from_storage(storage_context)
-            logger.info("Loaded index from storage")
-            return _index
-        except Exception as e:
-            logger.warning(f"Could not load from storage: {e}")
+    storage_context = StorageContext.from_defaults(persist_dir=storage_path)
+    index = load_index_from_storage(storage_context)
+    logger.info(f"Loaded existing index from {storage_path}")
+    return index
 
-    # No index available - user must upload
-    logger.warning("No RAG index found. Manual must be uploaded first.")
-    return None
+
+def _load_latest_index() -> VectorStoreIndex | None:
+    """
+    Load the most recently created index from the mapping file.
+    This is used when the agent process starts and needs to access
+    an index that was created by the server process.
+    """
+    mapping = _load_document_mapping()
+
+    if not mapping:
+        logger.warning("No document mapping found - no manual has been uploaded yet")
+        return None
+
+    # Get the most recent entry (assuming the last one is most recent)
+    file_hashes = list(mapping.keys())
+    if not file_hashes:
+        return None
+
+    latest_hash = file_hashes[-1]  # Get the last uploaded document
+    logger.info(f"Loading latest index with hash: {latest_hash}")
+
+    try:
+        return _load_index_from_hash(latest_hash)
+    except Exception as e:
+        logger.error(f"Failed to load latest index: {e}")
+        return None
 
 
 def _create_index_from_path(file_path: str) -> VectorStoreIndex:
@@ -88,34 +137,72 @@ def _create_index_from_path(file_path: str) -> VectorStoreIndex:
         documents, embed_model=embed_model, show_progress=True
     )
 
-    logger.info(f"Created index from {file_path}")
+    logger.info(f"Created new index from {file_path}")
     return index
 
 
-def _persist_index():
-    """Save the current index to disk"""
-    global _index
-    if _index is not None:
-        Path(INDEX_STORAGE_PATH).mkdir(exist_ok=True)
-        _index.storage_context.persist(persist_dir=INDEX_STORAGE_PATH)
-        logger.info(f"Index persisted to {INDEX_STORAGE_PATH}")
+def _persist_index(index: VectorStoreIndex, file_hash: str):
+    """Save an index to disk using the file hash as the directory name."""
+    storage_path = _get_storage_path_for_hash(file_hash)
+    Path(storage_path).mkdir(parents=True, exist_ok=True)
+    index.storage_context.persist(persist_dir=storage_path)
+    logger.info(f"Index persisted to {storage_path}")
 
 
-async def create_index_from_file(file_path: str):
+async def create_index_from_file(file_path: str) -> dict:
     """
-    Create a new RAG index from an uploaded file.
-    This replaces the existing index.
+    Create or load a RAG index from an uploaded file.
+    If the file has been indexed before, load the existing index.
+    Otherwise, create a new one.
 
     Args:
         file_path: Path to the uploaded PDF or text file
+
+    Returns:
+        dict with status, message, and whether it was cached
     """
     global _index
 
+    # Compute hash of the uploaded file
+    file_hash = _compute_file_hash(file_path)
+    logger.info(f"File hash: {file_hash}")
+
+    # Load the mapping
+    mapping = _load_document_mapping()
+
+    # Check if this document has been indexed before
+    if file_hash in mapping:
+        logger.info("Document already indexed! Loading existing index...")
+        try:
+            _index = _load_index_from_hash(file_hash)
+            return {
+                "status": "success",
+                "message": "Document already indexed - loaded existing index",
+                "cached": True,
+                "file_hash": file_hash,
+            }
+        except Exception as e:
+            logger.warning(f"Failed to load existing index: {e}. Creating new one.")
+            # If loading fails, fall through to create new index
+
+    # Create new index
     logger.info(f"Creating new index from uploaded file: {file_path}")
     _index = _create_index_from_path(file_path)
-    _persist_index()
+    _persist_index(_index, file_hash)
 
-    return {"status": "success", "message": "Index created successfully"}
+    # Update mapping
+    mapping[file_hash] = {
+        "storage_path": _get_storage_path_for_hash(file_hash),
+        "original_filename": os.path.basename(file_path),
+    }
+    _save_document_mapping(mapping)
+
+    return {
+        "status": "success",
+        "message": "New index created successfully",
+        "cached": False,
+        "file_hash": file_hash,
+    }
 
 
 async def query_station_manual(query: str, verbose: bool = False) -> str:
@@ -123,28 +210,38 @@ async def query_station_manual(query: str, verbose: bool = False) -> str:
     Query the station manual using RAG.
     """
     try:
-        index = _get_or_create_index()
+        global _index, _index_loaded
 
-        if index is None:
+        # If index hasn't been loaded yet, try to load it from disk
+        if _index is None and not _index_loaded:
+            logger.info("Index not loaded, attempting to load from disk...")
+            _index = _load_latest_index()
+            _index_loaded = True  # Mark that we've attempted to load
+
+            if _index is not None:
+                logger.info("Successfully loaded index from disk!")
+            else:
+                logger.warning("No index found on disk")
+
+        if _index is None:
+            logger.error("Manual not uploaded yet")
             return "ERROR: Manual not uploaded yet. System administrator must upload a manual first."
 
-        # Configure LLM
-        settings = AgentSettings()
-        llm = GoogleGenAI(
+        # Configure LLM for this query
+        query_llm = GoogleGenAI(
             model="models/gemini-2.5-flash",
             api_key=settings.GOOGLE_API_KEY.get_secret_value(),
             temperature=0.3,
         )
 
         # Create query engine
-        query_engine = index.as_query_engine(llm=llm, similarity_top_k=3)
+        query_engine = _index.as_query_engine(llm=query_llm, similarity_top_k=3)
 
         if verbose:
             logger.info(f"Querying manual: {query}")
 
-        # --- FIX: Use aquery and await it ---
+        # Use async query to work with event loop
         response = await query_engine.aquery(query)
-        # ------------------------------------
 
         if verbose:
             logger.info(f"Manual response: {response}")
@@ -153,5 +250,5 @@ async def query_station_manual(query: str, verbose: bool = False) -> str:
 
     except Exception as e:
         error_msg = f"Error querying manual: {str(e)}"
-        logger.error(error_msg)
+        logger.error(error_msg, exc_info=True)
         return f"Unable to access manual. Error: {str(e)}"

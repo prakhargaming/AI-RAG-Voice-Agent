@@ -23,7 +23,6 @@ from livekit.agents import (
     function_tool,
 )
 from livekit.plugins import cartesia, deepgram, google, silero
-from pydantic import BaseModel
 
 from prompts import personality
 from rag import create_index_from_file, is_index_ready, query_station_manual
@@ -34,10 +33,11 @@ _ = load_dotenv()
 
 # Load Files
 BASE_DIR = os.path.dirname(__file__)
-yaml_path = os.path.abspath(os.path.join(BASE_DIR, "logging.yaml"))
+YAML_PATH = os.path.abspath(os.path.join(BASE_DIR, "logging.yaml"))
+CAR_STATE_PATH = os.path.abspath(os.path.join(BASE_DIR, "car_state.txt"))
 
 # Configure Logging
-with open(yaml_path) as f:
+with open(YAML_PATH) as f:
     config = yaml.safe_load(f)
 logging.config.dictConfig(config)
 logger_agent = logging.getLogger("Agent")
@@ -47,7 +47,6 @@ logger_server = logging.getLogger("Server")
 # Global Manual Ready
 MANUAL_READY: bool = False
 CAR_NAME: str = ""
-PERSONALITY: list[str] = []
 
 # Load Settings
 settings = AgentSettings()  # pyright: ignore[reportCallIssue]
@@ -176,18 +175,25 @@ async def upload_manual(
 
         logger_server.info(f"Saved uploaded file to {file_path}")
 
-        # Create/update the RAG index
-        logger_server.info("Building RAG index... This may take a moment.")
-        await create_index_from_file(str(file_path))
+        # Create/update the RAG index (or load if already indexed)
+        logger_server.info("Processing document...")
+        result = await create_index_from_file(str(file_path))
         MANUAL_READY = True
 
-        logger_server.info("RAG index ready! Users can now join sessions.")
+        if result.get("cached"):
+            logger_server.info("Loaded existing index from cache!")
+            message = f"Document '{file.filename}' already indexed - loaded from cache. Agent is ready!"
+        else:
+            logger_server.info("Created new RAG index. Users can now join sessions.")
+            message = f"Document '{file.filename}' uploaded and indexed successfully. Agent is ready!"
 
         return {
             "status": "success",
-            "message": f"Manual '{file.filename}' uploaded and indexed successfully. Agent is ready!",
+            "message": message,
             "filename": file.filename,
             "size_bytes": len(content),
+            "cached": result.get("cached", False),
+            "file_hash": result.get("file_hash", ""),
         }
 
     except Exception as e:
@@ -199,13 +205,15 @@ async def upload_manual(
 @app.post("/car")
 async def set_car(request: CarNameRequest, dependencies=[Depends(get_api_key)]):
     """Sets the car name for the agent to be aware of."""
-    global CAR_NAME
-    global PERSONALITY
-    CAR_NAME = request.carName
-    logger_server.info(f"Car name set to: {CAR_NAME}")
-    PERSONALITY = personality.get_personality(CAR_NAME)
-    logger_server.info("Personality loaded")
-    return {"status": "success", "message": f"Car name set to {CAR_NAME}"}
+    try:
+        with open(CAR_STATE_PATH, "w") as f:
+            f.write(request.carName)
+
+        logger_server.info(f"Car name saved to file: {request.carName}")
+        return {"status": "success", "message": f"Car name set to {request.carName}"}
+    except Exception as e:
+        logger_server.error(f"Failed to save car name: {e}")
+        raise HTTPException(status_code=500, detail="Failed to save car name")
 
 
 @app.get("/status", dependencies=[Depends(get_api_key)])
@@ -233,29 +241,49 @@ async def health():
 
 class Mechanic(Agent):
     def __init__(self):
-        super().__init__(instructions="\n".join(PERSONALITY))
+        super().__init__(instructions="\n".join(personality.get_personality()))
+
+    @function_tool()
+    async def get_car_name(self, context: RunContext) -> str:
+        """
+        Returns the name of the Car you are working on.
+        """
+        try:
+            # Check if file exists and read it
+            if os.path.exists(CAR_STATE_PATH):
+                with open(CAR_STATE_PATH, "r") as f:
+                    current_car = f.read().strip()
+
+                if current_car:
+                    return current_car
+
+            # Fallback if file doesn't exist or is empty
+            logger_agent.warning("Tool Call: Car name file not found or empty")
+            return "Unknown Car"
+
+        except Exception as e:
+            logger_agent.error(f"Error reading car name: {e}")
+            return "Error retrieving car name"
 
     @function_tool()
     async def lookup_manual(self, context: RunContext, query: str) -> str:
-        """Look up technical repair protocols in the Station Manual using RAG.
+        """
+        Look up technical repair protocols in the Station Manual using RAG.
 
         Args:
             query: The technical issue or repair protocol to look up
         """
-        logger_agent.info(f"Tool Call: Looking up manual for '{query}'")
         return await query_station_manual(query, verbose=True)
 
     @function_tool()
     async def search_web_for_car_info(self, context: RunContext, query: str) -> str:
-        """Search the web for car repair information, specifications, or comparisons.
+        """
+        Search the web for car repair information, specifications, or comparisons.
         Use this when the question is about a different car model or information not in the manual.
 
         Args:
             query: The search query (e.g., "2020 Subaru Ascent oil capacity")
         """
-        logger_agent.info(f"Tool Call: Searching web for '{query}'")
-
-        # Option 1: Using Brave Search API (recommended)
         async with aiohttp.ClientSession() as session:
             async with session.get(
                 "https://api.search.brave.com/res/v1/web/search",
@@ -266,7 +294,6 @@ class Mechanic(Agent):
             ) as response:
                 data = await response.json()
 
-                # Extract relevant snippets
                 results = []
                 for result in data.get("web", {}).get("results", [])[:3]:
                     results.append(f"{result['title']}: {result['description']}")
@@ -285,18 +312,29 @@ async def entrypoint(ctx: JobContext):
             model="gemini-2.5-flash",
             temperature=0.4,
         ),
-        tts=cartesia.TTS(),
+        tts=cartesia.TTS(voice="ee7ea9f8-c0c1-498c-9279-764d6b56d189"),
     )
 
     agent = Mechanic()
     await session.start(agent=agent, room=ctx.room)
 
-    await session.generate_reply(instructions="Hi, the names ")
+    await session.generate_reply(
+        instructions="say: Hi, my name is Shulk and I love to fix things! I'm from colony 9. I heard your having some car trouble?"
+    )
 
 
 def prewarm(proc):
-    """Prewarm function to load VAD model"""
+    """Prewarm function to load VAD model and RAG index"""
     proc.userdata["vad"] = silero.VAD.load()
+
+    # Load the RAG index if available
+    from rag import _load_latest_index
+
+    index = _load_latest_index()
+    if index:
+        logger_agent.info("Preloaded RAG index successfully")
+    else:
+        logger_agent.warning("No RAG index found - manual needs to be uploaded")
 
 
 # ============================================================================
