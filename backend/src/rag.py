@@ -17,7 +17,9 @@ _index = None
 _index_loaded = False  # Track if we've attempted to load
 BASE_DIR = os.path.dirname(__file__)
 INDEX_STORAGE_PATH = os.path.abspath(os.path.join(BASE_DIR, "storage"))
-MAPPING_FILE = os.path.abspath(os.path.join(BASE_DIR, "document_mapping.json"))
+MAPPING_FILE = os.path.abspath(
+    os.path.join(BASE_DIR, "storage", "document_mapping.json")
+)
 
 settings = AgentSettings()  # pyright: ignore[reportCallIssue]
 Settings.llm = GoogleGenAI(
@@ -216,7 +218,7 @@ async def query_station_manual(query: str, verbose: bool = False) -> str:
         if _index is None and not _index_loaded:
             logger.info("Index not loaded, attempting to load from disk...")
             _index = _load_latest_index()
-            _index_loaded = True  # Mark that we've attempted to load
+            _index_loaded = True
 
             if _index is not None:
                 logger.info("Successfully loaded index from disk!")
@@ -225,7 +227,7 @@ async def query_station_manual(query: str, verbose: bool = False) -> str:
 
         if _index is None:
             logger.error("Manual not uploaded yet")
-            return "ERROR: Manual not uploaded yet. System administrator must upload a manual first."
+            return "ERROR: Manual not uploaded yet."
 
         # Configure LLM for this query
         query_llm = GoogleGenAI(

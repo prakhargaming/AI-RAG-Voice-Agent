@@ -34,7 +34,7 @@ _ = load_dotenv()
 # Load Files
 BASE_DIR = os.path.dirname(__file__)
 YAML_PATH = os.path.abspath(os.path.join(BASE_DIR, "logging.yaml"))
-CAR_STATE_PATH = os.path.abspath(os.path.join(BASE_DIR, "car_state.txt"))
+CAR_STATE_PATH = os.path.abspath(os.path.join(BASE_DIR, "storage", "car_state.txt"))
 
 # Configure Logging
 with open(YAML_PATH) as f:
