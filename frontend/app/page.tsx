@@ -152,7 +152,7 @@ function AgentInterface() {
 }
 
 function ManualUpload({ onUploadComplete }: { onUploadComplete: () => void }) {
-    const [file, setFile] = useState(null);
+    const [file, setFile] = useState<File | null>(null);
     const [isUploading, setIsUploading] = useState(false);
     const [uploadProgress, setUploadProgress] = useState("");
     const [error, setError] = useState("");
@@ -204,7 +204,7 @@ function ManualUpload({ onUploadComplete }: { onUploadComplete: () => void }) {
             setTimeout(() => {
                 onUploadComplete();
             }, 1500);
-        } catch (err) {
+        } catch (err: any) {
             setError(err.message || "Upload failed");
             setIsUploading(false);
             setUploadProgress("");
@@ -300,12 +300,16 @@ function ManualUpload({ onUploadComplete }: { onUploadComplete: () => void }) {
     );
 }
 
-function ConnectionForm({ onConnect }) {
+function ConnectionForm({
+    onConnect,
+}: {
+    onConnect: (token: string, serverUrl: string) => void;
+}) {
     const [carName, setCarName] = useState("");
     const [isConnecting, setIsConnecting] = useState(false);
     const [error, setError] = useState("");
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setError("");
         setIsConnecting(true);
@@ -343,7 +347,7 @@ function ConnectionForm({ onConnect }) {
 
             const data = await response.json();
             onConnect(data.token, data.url);
-        } catch (err) {
+        } catch (err: any) {
             setError(err.message || "Connection failed");
             setIsConnecting(false);
         }
@@ -414,7 +418,10 @@ function ConnectionForm({ onConnect }) {
 }
 
 export default function App() {
-    const [connectionInfo, setConnectionInfo] = useState(null);
+    const [connectionInfo, setConnectionInfo] = useState<{
+        token: string;
+        serverUrl: string;
+    } | null>(null);
     const [isManualUploaded, setIsManualUploaded] = useState(false);
     const [isCheckingStatus, setIsCheckingStatus] = useState(true);
     const [backendConnectionFailed, setBackendConnectionFailed] =
@@ -431,7 +438,7 @@ export default function App() {
                 } else {
                     setBackendConnectionFailed(true);
                 }
-            } catch (err) {
+            } catch (err: any) {
                 console.error("Failed to check status:", err);
                 setBackendConnectionFailed(true);
             } finally {
@@ -442,7 +449,7 @@ export default function App() {
         checkStatus();
     }, []);
 
-    const handleConnect = useCallback((token, serverUrl) => {
+    const handleConnect = useCallback((token: string, serverUrl: string) => {
         setConnectionInfo({ token, serverUrl });
     }, []);
 
