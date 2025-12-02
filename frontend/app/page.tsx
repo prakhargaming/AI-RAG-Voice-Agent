@@ -236,11 +236,12 @@ function ManualUpload({ onUploadComplete }: { onUploadComplete: () => void }) {
                 {/* Upload Form */}
                 <div className="bg-black border border-white p-8">
                     <h2 className="text-white text-lg font-bold mb-2 text-left">
-                        UPLOAD DOCUMENT
+                        Upload Manual
                     </h2>
                     <p className="text-gray-400 text-sm text-left mb-6">
-                        Required before establishing connection. This document
-                        serves as the RAG database for the agent.
+                        Welcome to you AI-powered car mechanic! Please upload a
+                        car manual here. The agent will reference this manual
+                        during conversation.
                     </p>
                     <div className="h-3" />
                     <div className="space-y-4">
@@ -376,9 +377,12 @@ function ConnectionForm({
 
                 {/* Connection Form */}
                 <div className="bg-black border border-white p-8">
-                    <h2 className="text-white text-lg mb-6 text-center">
-                        ESTABLISH CONNECTION
+                    <h2 className="text-white text-lg font-bold mb-2 text-left">
+                        Establish Connection
                     </h2>
+                    <p className="text-gray-400 text-sm text-left mb-6">
+                        Please enter the name of your vehicle to help the agent.
+                    </p>
 
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div>
@@ -467,7 +471,7 @@ export default function App() {
             <div className="flex items-center justify-center min-h-screen bg-black">
                 <div className="text-center">
                     <div className="text-6xl font-bold text-white mb-4 animate-pulse">
-                        Bluejay
+                        prakhar-agent
                     </div>
                     <p className="text-gray-400 text-sm">
                         Establishing Connection...
